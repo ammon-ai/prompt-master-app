@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#58CC02">
+  <title>Prompt Master - AI Microlearning</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            'brand': {
+              green: '#58CC02', 'green-dark': '#46A302', blue: '#1CB0F6',
+              purple: '#CE82FF', red: '#FF4B4B', orange: '#FF9600', yellow: '#FFC800',
+            },
+            'ui': {
+              bg: '#FFFFFF', 'bg-secondary': '#F7F7F7',
+              border: '#E5E5E5', text: '#3C3C3C', 'text-secondary': '#777777',
+            },
+            'feedback': {
+              correct: '#58CC02', 'correct-bg': '#D7FFB8',
+              incorrect: '#FF4B4B', 'incorrect-bg': '#FFDFE0',
+            },
+          },
+        },
+      },
+    }
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body { font-family: 'Inter', system-ui, sans-serif; margin: 0; padding: 0; overscroll-behavior: none; }
+    .animate-bounce-in { animation: bounceIn 0.5s ease-out; }
+    .animate-shake { animation: shake 0.5s ease-in-out; }
+    .animate-pulse-green { animation: pulseGreen 2s infinite; }
+    @keyframes bounceIn {
+      0% { transform: scale(0.3); opacity: 0; }
+      50% { transform: scale(1.05); }
+      70% { transform: scale(0.9); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    @keyframes pulseGreen {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(88, 204, 2, 0.4); }
+      50% { box-shadow: 0 0 0 10px rgba(88, 204, 2, 0); }
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+    .confetti {
+      position: fixed; top: -10px; width: 10px; height: 10px;
+      animation: confettiFall 3s ease-in forwards;
+    }
+    .safe-area-top { padding-top: env(safe-area-inset-top, 0); }
+    .safe-area-bottom { padding-bottom: env(safe-area-inset-bottom, 0); }
+  </style>
+</head>
+<body class="bg-ui-bg-secondary min-h-screen">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useMemo } = React;
+
+    // ============ ICONS ============
+    const Icon = ({ d, className, fill = false }) => (
+      <svg className={className} viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d={d} />
+      </svg>
+    );
+    const Flame = ({ className }) => <Icon className={className} d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 002.5 2.5z" />;
+    const Play = ({ className }) => <svg className={className} viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>;
+    const Check = ({ className }) => <Icon className={className} d="M20 6L9 17l-5-5" />;
+    const X = ({ className }) => <Icon className={className} d="M18 6L6 18M6 6l12 12" />;
+    const Trophy = ({ className }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9H4.5a2.5 2.5 0 010-5H6M18 9h1.5a2.5 2.5 0 000-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 1012 0V2z"/></svg>;
+    const Zap = ({ className }) => <Icon className={className} d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" fill />;
+    const ChevronRight = ({ className }) => <Icon className={className} d="M9 18l6-6-6-6" />;
+    const Snowflake = ({ className }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/><line x1="19.07" y1="4.93" x2="4.93" y2="19.07"/></svg>;
+    const BookOpen = ({ className }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2zM22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>;
+    const Lock = ({ className }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>;
+    const Lightbulb = ({ className }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18h6M10 22h4M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0018 8 6 6 0 006 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 019 14"/></svg>;
+    const Star = ({ className }) => <svg className={className} viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>;
+    const Target = ({ className }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>;
+    const ArrowUp = ({ className }) => <Icon className={className} d="M12 19V5M5 12l7-7 7 7" />;
+    const ArrowDown = ({ className }) => <Icon className={className} d="M12 5v14M19 12l-7 7-7-7" />;
+
+    // ============ CURRICULUM DATA ============
+    const curriculum = {
+      id: "prompting-fundamentals",
+      title: "Prompting Fundamentals",
+      units: [{
+        id: "u1",
+        title: "Clear Instructions",
+        description: "Learn to write prompts that get exactly what you want",
+        lessons: [
+          {
+            id: "l1",
+            title: "Why Specificity Matters",
+            description: "Discover why vague prompts fail and specific ones succeed",
+            estimated_minutes: 5,
+            xp_reward: 15,
+            exercises: [
+              {
+                id: "e1",
+                type: "multiple-choice",
+                question: "Which prompt is more likely to give you a useful response about improving your resume?",
+                options: [
+                  { id: "a", text: "Help me with my resume" },
+                  { id: "b", text: "Review my resume and suggest 3 specific improvements for the work experience section to better highlight leadership skills" },
+                  { id: "c", text: "Make my resume better please" },
+                  { id: "d", text: "I need resume help for a job" },
+                ],
+                correctAnswer: "b",
+                explanation: "The second option is most specific because it states the task clearly (review and suggest), specifies the number of suggestions (3), identifies the focus area (work experience section), and names the skill to highlight (leadership).",
+                hint: "Think about which prompt tells the AI exactly what you want, where to focus, and what outcome you expect."
+              },
+              {
+                id: "e2",
+                type: "true-false",
+                question: "Vague prompts like 'write something interesting' usually produce better results than specific prompts.",
+                correctAnswer: false,
+                explanation: "Vague prompts leave too much room for interpretation. The AI has to guess what you want, which often leads to generic or off-target responses.",
+                hint: "Consider how much guesswork the AI needs to do with each type of prompt."
+              },
+              {
+                id: "e3",
+                type: "multiple-choice",
+                question: "What makes a prompt 'specific'?",
+                options: [
+                  { id: "a", text: "Using complex vocabulary and technical jargon" },
+                  { id: "b", text: "Including clear details about format, context, and desired output" },
+                  { id: "c", text: "Making it as short as possible" },
+                  { id: "d", text: "Adding lots of exclamation marks for emphasis" },
+                ],
+                correctAnswer: "b",
+                explanation: "Specificity comes from clarity, not complexity. Good specific prompts include: what you want, the format you need, relevant context, and clear constraints.",
+                hint: "Specificity is about providing the right information, not about length or complexity."
+              },
+              {
+                id: "e4",
+                type: "ranking",
+                question: "Rank these prompts from LEAST specific (1) to MOST specific (4):",
+                items: [
+                  { id: "r1", text: "Write about dogs" },
+                  { id: "r2", text: "Write a 200-word blog post about golden retrievers for first-time dog owners" },
+                  { id: "r3", text: "Tell me about pets" },
+                  { id: "r4", text: "Write something about golden retrievers" },
+                ],
+                correctOrder: ["r3", "r1", "r4", "r2"],
+                explanation: "'Tell me about pets' is most vague (any pet, any format). 'Write about dogs' is slightly more specific (one animal type). 'Write something about golden retrievers' narrows the breed. The blog post prompt is most specific with word count, topic, format, and audience.",
+                hint: "Consider how much the AI has to guess for each prompt."
+              },
+              {
+                id: "e5",
+                type: "multiple-choice",
+                question: "You want an AI to help you write an email to your boss requesting time off. Which prompt would work best?",
+                options: [
+                  { id: "a", text: "Write an email for me" },
+                  { id: "b", text: "Help me ask for vacation" },
+                  { id: "c", text: "Write a professional email to my manager requesting 3 days off next month for a family event, keeping a respectful and positive tone" },
+                  { id: "d", text: "I need to email my boss" },
+                ],
+                correctAnswer: "c",
+                explanation: "This prompt specifies: the format (professional email), recipient (manager), request (3 days off), timing (next month), reason (family event), and tone (respectful and positive). The AI knows exactly what to write.",
+                hint: "The best prompt gives the AI all the context it needs to write something you can actually use."
+              },
+              {
+                id: "e6",
+                type: "true-false",
+                question: "Adding specific numbers and quantities to your prompts (like '3 examples' or '200 words') helps the AI give you more useful responses.",
+                correctAnswer: true,
+                explanation: "Numbers and quantities remove ambiguity. Instead of guessing how many examples or how long a response should be, the AI knows exactly what you expect. This leads to more consistent, usable outputs.",
+                hint: "Think about how specific measurements help in any instruction."
+              }
+            ]
+          },
+          {
+            id: "l2",
+            title: "The Power of Context",
+            description: "Learn how background information transforms AI responses",
+            estimated_minutes: 6,
+            xp_reward: 15,
+            exercises: [
+              {
+                id: "e2-1",
+                type: "multiple-choice",
+                question: "Why does providing context improve AI responses?",
+                options: [
+                  { id: "a", text: "It makes the prompt longer, which is always better" },
+                  { id: "b", text: "It helps the AI understand your situation and tailor its response" },
+                  { id: "c", text: "It confuses the AI into giving more options" },
+                  { id: "d", text: "Context doesn't actually help at all" },
+                ],
+                correctAnswer: "b",
+                explanation: "Context gives the AI the background it needs to understand your unique situation. Just like explaining a problem to a friend, the more they know, the better advice they can give.",
+                hint: "Think about how you'd explain a problem to someone who knows nothing about your situation."
+              },
+              {
+                id: "e2-2",
+                type: "true-false",
+                question: "When asking for advice, you should always include your experience level in the prompt.",
+                correctAnswer: true,
+                explanation: "Your experience level is crucial context! An expert needs different advice than a beginner. Saying 'I'm new to this' or 'I have 5 years of experience' helps the AI calibrate its response appropriately.",
+                hint: "Would a coding tutorial be the same for a beginner vs an expert?"
+              },
+              {
+                id: "e2-3",
+                type: "multiple-choice",
+                question: "Which prompt provides the best context for getting cooking help?",
+                options: [
+                  { id: "a", text: "What should I make for dinner?" },
+                  { id: "b", text: "I have chicken, rice, and vegetables in my fridge. Suggest a 30-minute meal for 2 people. I'm a beginner cook with basic equipment." },
+                  { id: "c", text: "Give me a recipe" },
+                  { id: "d", text: "I'm hungry" },
+                ],
+                correctAnswer: "b",
+                explanation: "This prompt includes: available ingredients, time constraint, serving size, skill level, and equipment limitations. The AI can now suggest something realistic and achievable for your exact situation.",
+                hint: "The best cooking advice considers what you have and what you can do."
+              },
+              {
+                id: "e2-4",
+                type: "ranking",
+                question: "Rank these types of context from LEAST useful (1) to MOST useful (4) when asking for career advice:",
+                items: [
+                  { id: "c1", text: "Your favorite color" },
+                  { id: "c2", text: "Your current job title and years of experience" },
+                  { id: "c3", text: "Your career goals and timeline" },
+                  { id: "c4", text: "The weather today" },
+                ],
+                correctOrder: ["c4", "c1", "c2", "c3"],
+                explanation: "Weather is irrelevant. Favorite color doesn't matter for career advice. Your current role and experience is helpful. Your goals and timeline are most important because career advice should be tailored to where you want to go.",
+                hint: "What information would a career counselor actually need to help you?"
+              },
+              {
+                id: "e2-5",
+                type: "multiple-choice",
+                question: "You're asking an AI to review your writing. What context is MOST important to include?",
+                options: [
+                  { id: "a", text: "What font you used" },
+                  { id: "b", text: "The purpose and intended audience of the writing" },
+                  { id: "c", text: "How long it took you to write it" },
+                  { id: "d", text: "What music you were listening to while writing" },
+                ],
+                correctAnswer: "b",
+                explanation: "Purpose and audience determine everything about good writing. A casual blog post needs different feedback than a formal business proposal. The AI needs to know what 'good' means for YOUR specific use case.",
+                hint: "Writing quality is always relative to its purpose."
+              }
+            ]
+          },
+          {
+            id: "l3",
+            title: "Formatting Your Output",
+            description: "Control exactly how the AI presents information",
+            estimated_minutes: 5,
+            xp_reward: 15,
+            exercises: [
+              {
+                id: "e3-1",
+                type: "multiple-choice",
+                question: "Why should you specify the output format in your prompt?",
+                options: [
+                  { id: "a", text: "It makes the AI work harder" },
+                  { id: "b", text: "You get responses you can immediately use without reformatting" },
+                  { id: "c", text: "Format specifications are ignored by AI" },
+                  { id: "d", text: "It's just a nice-to-have, not important" },
+                ],
+                correctAnswer: "b",
+                explanation: "Specifying format means you get usable output immediately. Want bullet points for a presentation? Ask for them. Need a table for comparison? Request it. This saves you time reformatting later.",
+                hint: "Think about what you'll do with the AI's response after you get it."
+              },
+              {
+                id: "e3-2",
+                type: "true-false",
+                question: "Asking for 'a short response' is a clear enough format specification.",
+                correctAnswer: false,
+                explanation: "'Short' is subjective - it could mean 1 sentence or 1 paragraph. Instead, be specific: 'Reply in 2-3 sentences' or 'Keep it under 50 words'. Precise numbers eliminate ambiguity.",
+                hint: "What does 'short' mean to you? Is that the same as what it means to someone else?"
+              },
+              {
+                id: "e3-3",
+                type: "multiple-choice",
+                question: "You need to compare 5 different laptops. What format should you request?",
+                options: [
+                  { id: "a", text: "A poem about each laptop" },
+                  { id: "b", text: "A comparison table with columns for price, specs, and pros/cons" },
+                  { id: "c", text: "Just 'compare them'" },
+                  { id: "d", text: "A single paragraph mentioning all of them" },
+                ],
+                correctAnswer: "b",
+                explanation: "Tables are perfect for comparing multiple items across the same criteria. You can quickly scan and compare. A paragraph would bury the key differences in prose.",
+                hint: "How do shopping websites display product comparisons?"
+              },
+              {
+                id: "e3-4",
+                type: "ranking",
+                question: "Rank these format requests from LEAST clear (1) to MOST clear (4):",
+                items: [
+                  { id: "f1", text: "Give me some info" },
+                  { id: "f2", text: "Provide a numbered list of 5 key points, each in 1-2 sentences" },
+                  { id: "f3", text: "Make it organized" },
+                  { id: "f4", text: "Use bullet points" },
+                ],
+                correctOrder: ["f1", "f3", "f4", "f2"],
+                explanation: "'Some info' is completely vague. 'Organized' is subjective. 'Bullet points' specifies structure but not quantity or length. The numbered list with specific count and length is most precise.",
+                hint: "Which instruction leaves the least room for interpretation?"
+              },
+              {
+                id: "e3-5",
+                type: "true-false",
+                question: "You can ask an AI to format its response as JSON, markdown, or code - not just plain text.",
+                correctAnswer: true,
+                explanation: "AI can output in many formats! JSON for data, markdown for formatted documents, code in any programming language, tables, lists, and more. Just specify what you need.",
+                hint: "Think about all the different ways information can be structured."
+              }
+            ]
+          },
+          {
+            id: "l4",
+            title: "Constraints & Boundaries",
+            description: "Set limits that focus and improve AI responses",
+            estimated_minutes: 7,
+            xp_reward: 20,
+            exercises: [
+              {
+                id: "e4-1",
+                type: "multiple-choice",
+                question: "What's the benefit of setting constraints in your prompts?",
+                options: [
+                  { id: "a", text: "Constraints limit creativity and should be avoided" },
+                  { id: "b", text: "They force the AI to focus and give more targeted responses" },
+                  { id: "c", text: "They make the AI slower" },
+                  { id: "d", text: "Constraints have no effect on responses" },
+                ],
+                correctAnswer: "b",
+                explanation: "Constraints are focusing tools, not limitations. Like guardrails, they keep the AI on track. 'Write a story' could go anywhere. 'Write a 500-word mystery story set in a coffee shop' gives creative focus.",
+                hint: "Think of constraints as directions, not restrictions."
+              },
+              {
+                id: "e4-2",
+                type: "true-false",
+                question: "Telling an AI what NOT to include can be just as helpful as telling it what to include.",
+                correctAnswer: true,
+                explanation: "Exclusions prevent unwanted content. 'Explain quantum physics without using math' or 'Suggest restaurants, but not Italian food' helps the AI avoid things that won't work for you.",
+                hint: "Sometimes knowing what you don't want is as useful as knowing what you do want."
+              },
+              {
+                id: "e4-3",
+                type: "multiple-choice",
+                question: "Which constraint is MOST useful for getting a beginner-friendly explanation?",
+                options: [
+                  { id: "a", text: "Make it complicated" },
+                  { id: "b", text: "Use only simple words a 10-year-old would understand" },
+                  { id: "c", text: "Include lots of jargon" },
+                  { id: "d", text: "Make it as long as possible" },
+                ],
+                correctAnswer: "b",
+                explanation: "The '10-year-old' constraint (or similar) forces the AI to use simple language and avoid jargon. It's a powerful technique for getting accessible explanations of complex topics.",
+                hint: "How would you explain something to a child?"
+              },
+              {
+                id: "e4-4",
+                type: "ranking",
+                question: "Rank these constraints from LEAST helpful (1) to MOST helpful (4) for a business email:",
+                items: [
+                  { id: "b1", text: "Write it in Shakespearean English" },
+                  { id: "b2", text: "Keep it professional and under 150 words" },
+                  { id: "b3", text: "Make it really, really long" },
+                  { id: "b4", text: "Avoid negative language, focus on solutions" },
+                ],
+                correctOrder: ["b1", "b3", "b2", "b4"],
+                explanation: "Shakespearean English is inappropriate for business. Very long emails lose readers. Professional + word limit is helpful. Focusing on solutions while avoiding negativity is most valuable for business communication.",
+                hint: "What makes a business email effective?"
+              },
+              {
+                id: "e4-5",
+                type: "multiple-choice",
+                question: "You want creative story ideas but nothing scary. How should you phrase this?",
+                options: [
+                  { id: "a", text: "Give me story ideas" },
+                  { id: "b", text: "Give me story ideas, no horror please" },
+                  { id: "c", text: "Give me 5 uplifting story ideas suitable for children, avoiding any scary or violent themes" },
+                  { id: "d", text: "Story time!" },
+                ],
+                correctAnswer: "c",
+                explanation: "This prompt specifies: quantity (5), tone (uplifting), audience (children), and exclusions (scary/violent). The AI knows exactly what kind of ideas will and won't work for you.",
+                hint: "The best exclusions are paired with clear inclusions."
+              },
+              {
+                id: "e4-6",
+                type: "true-false",
+                question: "Word limits are unnecessary constraints that reduce response quality.",
+                correctAnswer: false,
+                explanation: "Word limits are useful constraints! They force conciseness and prevent rambling. 'Summarize in 50 words' gets you the essence. 'Explain in 500 words' gets you depth. Both are valid depending on your needs.",
+                hint: "Does a Twitter post need to be as long as a blog article?"
+              }
+            ]
+          },
+          {
+            id: "l5",
+            title: "Practice: Putting It Together",
+            description: "Apply everything you've learned to write great prompts",
+            estimated_minutes: 6,
+            xp_reward: 25,
+            exercises: [
+              {
+                id: "e5-1",
+                type: "multiple-choice",
+                question: "You want help planning a birthday party. Which prompt uses specificity, context, and constraints effectively?",
+                options: [
+                  { id: "a", text: "Help me plan a party" },
+                  { id: "b", text: "Plan a birthday party for my 8-year-old who loves dinosaurs. Budget is $200, 10 kids attending, at our house with a backyard. Need activity ideas, food suggestions, and a simple timeline. Keep suggestions practical for busy parents." },
+                  { id: "c", text: "I need party ideas for a kid" },
+                  { id: "d", text: "Birthday party planning" },
+                ],
+                correctAnswer: "b",
+                explanation: "This prompt has it all: specific details (age, theme, budget, headcount, location), clear requests (activities, food, timeline), and helpful constraints (practical for busy parents). The AI has everything needed for a useful response.",
+                hint: "Which prompt would help a party planner give you immediately useful suggestions?"
+              },
+              {
+                id: "e5-2",
+                type: "true-false",
+                question: "A good prompt often combines multiple techniques: specificity + context + format + constraints.",
+                correctAnswer: true,
+                explanation: "The best prompts layer multiple techniques. Specificity tells WHAT you want. Context tells WHY and WHO. Format tells HOW to present it. Constraints tell what to AVOID or LIMIT. Together, they create laser-focused requests.",
+                hint: "Think about how chefs combine multiple ingredients for the best dishes."
+              },
+              {
+                id: "e5-3",
+                type: "multiple-choice",
+                question: "What's missing from this prompt? 'Write a product description for my new app.'",
+                options: [
+                  { id: "a", text: "Nothing, it's perfect" },
+                  { id: "b", text: "What the app does, target audience, key features, tone, and length" },
+                  { id: "c", text: "More exclamation marks" },
+                  { id: "d", text: "The word 'please'" },
+                ],
+                correctAnswer: "b",
+                explanation: "The AI knows nothing about your app! It needs: what the app does, who it's for, key features to highlight, what tone to use, and how long the description should be. Without this, it can only give a generic template.",
+                hint: "Imagine you're the AI. What would you need to know to write this description?"
+              },
+              {
+                id: "e5-4",
+                type: "ranking",
+                question: "You're improving a weak prompt. Rank these additions from LEAST impactful (1) to MOST impactful (4):",
+                items: [
+                  { id: "i1", text: "Adding 'pretty please'" },
+                  { id: "i2", text: "Specifying the desired output format" },
+                  { id: "i3", text: "Including your goal and context" },
+                  { id: "i4", text: "Using all caps for emphasis" },
+                ],
+                correctOrder: ["i1", "i4", "i2", "i3"],
+                explanation: "Politeness is nice but doesn't improve output. ALL CAPS doesn't help and looks like shouting. Output format is useful. Goal and context are most impactful because they help the AI understand what you actually need.",
+                hint: "What information actually changes the AI's understanding of your request?"
+              },
+              {
+                id: "e5-5",
+                type: "multiple-choice",
+                question: "Final challenge: Which prompt best demonstrates ALL the skills from this unit?",
+                options: [
+                  { id: "a", text: "Write me something good" },
+                  { id: "b", text: "I need an email" },
+                  { id: "c", text: "As a freelance graphic designer pitching to a tech startup, write a 3-paragraph intro email. Highlight my 5 years of experience and modern aesthetic. Keep it confident but not pushy. End with a specific call-to-action for a 15-minute call." },
+                  { id: "d", text: "Help with my freelance business" },
+                ],
+                correctAnswer: "c",
+                explanation: "This prompt masterfully combines: Context (freelance designer, tech startup), Specificity (3 paragraphs, 5 years experience, modern aesthetic), Constraints (confident not pushy), and Format (specific CTA for 15-min call). It's a complete, actionable prompt.",
+                hint: "Which prompt would get you a response you could actually send?"
+              }
+            ]
+          }
+        ]
+      }]
+    };
+
+    // ============ PERSISTENT STORAGE ============
+    const STORAGE_KEY = 'prompt-master-state';
+
+    const loadState = () => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return null;
+    };
+
+    const saveState = (state) => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          currentStreak: state.currentStreak,
+          longestStreak: state.longestStreak,
+          freezeTokens: state.freezeTokens,
+          totalXp: state.totalXp,
+          currentLevel: state.currentLevel,
+          completedLessons: state.completedLessons,
+          lastActivityDate: state.lastActivityDate,
+        }));
+      } catch (e) {}
+    };
+
+    // ============ CONFETTI COMPONENT ============
+    const Confetti = ({ count = 50 }) => {
+      const colors = ['bg-brand-green', 'bg-brand-blue', 'bg-brand-purple', 'bg-brand-yellow', 'bg-brand-orange', 'bg-brand-red'];
+      const pieces = useMemo(() =>
+        Array.from({ length: count }, (_, i) => ({
+          id: i,
+          left: Math.random() * 100,
+          delay: Math.random() * 2,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          size: 6 + Math.random() * 8,
+        })), [count]
+      );
+
+      return (
+        <div className="fixed inset-0 pointer-events-none overflow-hidden z-50">
+          {pieces.map(p => (
+            <div
+              key={p.id}
+              className={`confetti ${p.color} rounded-sm`}
+              style={{
+                left: `${p.left}%`,
+                width: p.size,
+                height: p.size,
+                animationDelay: `${p.delay}s`,
+              }}
+            />
+          ))}
+        </div>
+      );
+    };
+
+    // ============ MAIN APP ============
+    function App() {
+      const saved = loadState();
+      const [state, setState] = useState({
+        currentStreak: saved?.currentStreak || 0,
+        longestStreak: saved?.longestStreak || 0,
+        freezeTokens: saved?.freezeTokens || 2,
+        totalXp: saved?.totalXp || 0,
+        currentLevel: saved?.currentLevel || 1,
+        completedLessons: saved?.completedLessons || {},
+        lastActivityDate: saved?.lastActivityDate || null,
+        currentScreen: 'home',
+        currentLesson: null,
+        currentExerciseIndex: 0,
+        answers: [],
+        lessonFeedback: null,
+        showHint: false,
+        selectedAnswer: null,
+        showFeedback: false,
+        isCorrect: null,
+        rankingOrder: [],
+      });
+
+      // Save to localStorage when relevant state changes
+      useEffect(() => {
+        saveState(state);
+      }, [state.currentStreak, state.totalXp, state.completedLessons, state.currentLevel]);
+
+      // Check and update streak on load
+      useEffect(() => {
+        const today = new Date().toDateString();
+        const lastActivity = state.lastActivityDate;
+
+        if (lastActivity && lastActivity !== today) {
+          const lastDate = new Date(lastActivity);
+          const todayDate = new Date(today);
+          const diffDays = Math.floor((todayDate - lastDate) / (1000 * 60 * 60 * 24));
+
+          if (diffDays > 1) {
+            // Streak broken
+            setState(s => ({ ...s, currentStreak: 0 }));
+          }
+        }
+      }, []);
+
+      const startLesson = useCallback((lesson) => {
+        const initialOrder = lesson.exercises[0]?.type === 'ranking'
+          ? [...lesson.exercises[0].items].sort(() => Math.random() - 0.5).map(i => i.id)
+          : [];
+        setState(s => ({
+          ...s,
+          currentScreen: 'lesson',
+          currentLesson: lesson,
+          currentExerciseIndex: 0,
+          answers: [],
+          showHint: false,
+          selectedAnswer: null,
+          showFeedback: false,
+          isCorrect: null,
+          rankingOrder: initialOrder,
+        }));
+      }, []);
+
+      const submitAnswer = useCallback(() => {
+        const exercise = state.currentLesson.exercises[state.currentExerciseIndex];
+        let isCorrect = false;
+
+        if (exercise.type === 'multiple-choice') {
+          isCorrect = state.selectedAnswer === exercise.correctAnswer;
+        } else if (exercise.type === 'true-false') {
+          isCorrect = state.selectedAnswer === exercise.correctAnswer;
+        } else if (exercise.type === 'ranking') {
+          isCorrect = JSON.stringify(state.rankingOrder) === JSON.stringify(exercise.correctOrder);
+        }
+
+        setState(s => ({
+          ...s,
+          showFeedback: true,
+          isCorrect,
+          answers: [...s.answers, { exerciseId: exercise.id, isCorrect }],
+        }));
+      }, [state.currentLesson, state.currentExerciseIndex, state.selectedAnswer, state.rankingOrder]);
+
+      const nextExercise = useCallback(() => {
+        const lesson = state.currentLesson;
+        const nextIndex = state.currentExerciseIndex + 1;
+
+        if (nextIndex >= lesson.exercises.length) {
+          // Lesson complete
+          const correctCount = state.answers.filter(a => a.isCorrect).length + (state.isCorrect ? 1 : 0);
+          const totalCount = lesson.exercises.length;
+          const percentage = Math.round((correctCount / totalCount) * 100);
+          const xpEarned = lesson.xp_reward + (percentage === 100 ? 5 : 0);
+
+          const today = new Date().toDateString();
+          const newStreak = state.lastActivityDate === today ? state.currentStreak : state.currentStreak + 1;
+          const newTotalXp = state.totalXp + xpEarned;
+          const newLevel = Math.floor(newTotalXp / 100) + 1;
+
+          setState(s => ({
+            ...s,
+            currentScreen: 'celebration',
+            lessonFeedback: { correct: correctCount, total: totalCount, xpEarned, percentage },
+            totalXp: newTotalXp,
+            currentLevel: newLevel,
+            currentStreak: newStreak,
+            longestStreak: Math.max(s.longestStreak, newStreak),
+            lastActivityDate: today,
+            completedLessons: { ...s.completedLessons, [lesson.id]: true },
+          }));
+        } else {
+          const nextExercise = lesson.exercises[nextIndex];
+          const initialOrder = nextExercise.type === 'ranking'
+            ? [...nextExercise.items].sort(() => Math.random() - 0.5).map(i => i.id)
+            : [];
+
+          setState(s => ({
+            ...s,
+            currentExerciseIndex: nextIndex,
+            showHint: false,
+            selectedAnswer: null,
+            showFeedback: false,
+            isCorrect: null,
+            rankingOrder: initialOrder,
+          }));
+        }
+      }, [state]);
+
+      const goHome = useCallback(() => {
+        setState(s => ({
+          ...s,
+          currentScreen: 'home',
+          currentLesson: null,
+          lessonFeedback: null,
+        }));
+      }, []);
+
+      const selectAnswer = useCallback((answer) => {
+        if (!state.showFeedback) {
+          setState(s => ({ ...s, selectedAnswer: answer }));
+        }
+      }, [state.showFeedback]);
+
+      const toggleHint = useCallback(() => {
+        setState(s => ({ ...s, showHint: !s.showHint }));
+      }, []);
+
+      const moveRankingItem = useCallback((index, direction) => {
+        if (state.showFeedback) return;
+        const newOrder = [...state.rankingOrder];
+        const newIndex = direction === 'up' ? index - 1 : index + 1;
+        if (newIndex >= 0 && newIndex < newOrder.length) {
+          [newOrder[index], newOrder[newIndex]] = [newOrder[newIndex], newOrder[index]];
+          setState(s => ({ ...s, rankingOrder: newOrder }));
+        }
+      }, [state.rankingOrder, state.showFeedback]);
+
+      // Render current screen
+      if (state.currentScreen === 'lesson' && state.currentLesson) {
+        return <LessonScreen state={state} submitAnswer={submitAnswer} nextExercise={nextExercise} goHome={goHome} selectAnswer={selectAnswer} toggleHint={toggleHint} moveRankingItem={moveRankingItem} />;
+      }
+
+      if (state.currentScreen === 'celebration') {
+        return <CelebrationScreen state={state} goHome={goHome} />;
+      }
+
+      return <HomeScreen state={state} startLesson={startLesson} curriculum={curriculum} />;
+    }
+
+    // ============ HOME SCREEN ============
+    function HomeScreen({ state, startLesson, curriculum }) {
+      const nextLesson = useMemo(() => {
+        for (const unit of curriculum.units) {
+          for (const lesson of unit.lessons) {
+            if (!state.completedLessons[lesson.id]) {
+              return { lesson, unit };
+            }
+          }
+        }
+        return null;
+      }, [curriculum, state.completedLessons]);
+
+      const completedCount = Object.keys(state.completedLessons).length;
+      const totalLessons = curriculum.units[0].lessons.length;
+
+      return (
+        <div className="min-h-screen bg-ui-bg-secondary safe-area-top safe-area-bottom">
+          {/* Header */}
+          <header className="bg-white border-b border-ui-border sticky top-0 z-10">
+            <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Zap className="w-6 h-6 text-brand-purple" />
+                <span className="font-bold text-lg text-ui-text">Prompt Master</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1">
+                  <Trophy className="w-4 h-4 text-brand-yellow" />
+                  <span className="font-semibold text-sm text-ui-text">{state.totalXp}</span>
+                </div>
+                <div className="px-2 py-1 bg-brand-purple/10 rounded-full">
+                  <span className="text-xs font-bold text-brand-purple">Lv.{state.currentLevel}</span>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-lg mx-auto px-4 py-5 space-y-5">
+            {/* Streak Card */}
+            <section className="bg-gradient-to-br from-brand-orange/10 to-brand-red/10 rounded-2xl p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className={`relative flex items-center justify-center w-14 h-14 rounded-full ${state.currentStreak > 0 ? 'bg-gradient-to-br from-brand-orange to-brand-red animate-pulse-green' : 'bg-gray-200'}`}>
+                    <Flame className={`w-7 h-7 ${state.currentStreak > 0 ? 'text-white' : 'text-gray-400'}`} />
+                    {state.currentStreak > 0 && (
+                      <span className="absolute -bottom-1 -right-1 bg-white text-brand-orange text-xs font-bold px-1.5 py-0.5 rounded-full shadow-sm">
+                        {state.currentStreak}
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-ui-text">{state.currentStreak} Day Streak</h2>
+                    <p className="text-xs text-ui-text-secondary">
+                      {state.currentStreak === 0 ? 'Start learning today!' : 'Keep it going!'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col items-center">
+                  <div className="flex items-center gap-1 bg-brand-blue/10 px-2 py-1 rounded-full">
+                    <Snowflake className="w-3 h-3 text-brand-blue" />
+                    <span className="text-xs font-bold text-brand-blue">{state.freezeTokens}</span>
+                  </div>
+                  <span className="text-[10px] text-ui-text-secondary mt-0.5">Freezes</span>
+                </div>
+              </div>
+            </section>
+
+            {/* Start Learning CTA */}
+            {nextLesson && (
+              <button
+                onClick={() => startLesson(nextLesson.lesson)}
+                className="w-full bg-gradient-to-r from-brand-green to-brand-green-dark active:from-brand-green-dark active:to-brand-green text-white rounded-2xl p-4 shadow-lg shadow-brand-green/25 active:scale-[0.98] transition-transform"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="bg-white/20 p-2.5 rounded-xl">
+                      <Play className="w-5 h-5" />
+                    </div>
+                    <div className="text-left">
+                      <span className="text-xs text-white/80 font-medium">Continue Learning</span>
+                      <h3 className="text-base font-bold">{nextLesson.lesson.title}</h3>
+                      <p className="text-xs text-white/80 mt-0.5">
+                        {nextLesson.lesson.estimated_minutes} min · {nextLesson.lesson.exercises.length} exercises
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-5 h-5" />
+                </div>
+              </button>
+            )}
+
+            {/* Progress */}
+            <section className="bg-white rounded-2xl p-4 border border-ui-border">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-semibold text-ui-text">Course Progress</span>
+                <span className="text-xs text-ui-text-secondary">{completedCount}/{totalLessons} lessons</span>
+              </div>
+              <div className="h-2 bg-ui-bg-secondary rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-brand-green to-brand-green-dark rounded-full transition-all"
+                  style={{ width: `${(completedCount / totalLessons) * 100}%` }}
+                />
+              </div>
+            </section>
+
+            {/* Lessons List */}
+            <section>
+              <h2 className="text-base font-bold text-ui-text mb-3">{curriculum.units[0].title}</h2>
+              <div className="bg-white rounded-2xl border border-ui-border overflow-hidden divide-y divide-ui-border">
+                {curriculum.units[0].lessons.map((lesson, i) => {
+                  const isCompleted = state.completedLessons[lesson.id];
+                  const prevLesson = i > 0 ? curriculum.units[0].lessons[i - 1] : null;
+                  const isLocked = prevLesson && !state.completedLessons[prevLesson.id];
+
+                  return (
+                    <button
+                      key={lesson.id}
+                      onClick={() => !isLocked && startLesson(lesson)}
+                      disabled={isLocked}
+                      className={`w-full p-3 flex items-center gap-3 transition-colors ${isLocked ? 'opacity-50' : 'active:bg-ui-bg-secondary'}`}
+                    >
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${isCompleted ? 'bg-brand-green' : isLocked ? 'bg-ui-bg-secondary' : 'bg-brand-purple'}`}>
+                        {isCompleted ? (
+                          <Check className="w-4 h-4 text-white" />
+                        ) : isLocked ? (
+                          <Lock className="w-3 h-3 text-ui-text-secondary" />
+                        ) : (
+                          <span className="text-xs font-bold text-white">{i + 1}</span>
+                        )}
+                      </div>
+                      <div className="flex-1 text-left">
+                        <h4 className="text-sm font-medium text-ui-text">{lesson.title}</h4>
+                        <p className="text-xs text-ui-text-secondary">{lesson.estimated_minutes} min</p>
+                      </div>
+                      {!isCompleted && !isLocked && (
+                        <div className="flex items-center gap-1 bg-brand-yellow/10 px-2 py-0.5 rounded-full">
+                          <Zap className="w-3 h-3 text-brand-yellow" />
+                          <span className="text-xs font-bold text-brand-yellow">+{lesson.xp_reward}</span>
+                        </div>
+                      )}
+                      {isCompleted && <span className="text-xs text-brand-green font-medium">✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </main>
+        </div>
+      );
+    }
+
+    // ============ LESSON SCREEN ============
+    function LessonScreen({ state, submitAnswer, nextExercise, goHome, selectAnswer, toggleHint, moveRankingItem }) {
+      const lesson = state.currentLesson;
+      const exercise = lesson.exercises[state.currentExerciseIndex];
+      const progress = ((state.currentExerciseIndex + 1) / lesson.exercises.length) * 100;
+
+      const canSubmit = exercise.type === 'ranking'
+        ? state.rankingOrder.length > 0
+        : state.selectedAnswer !== null;
+
+      return (
+        <div className="min-h-screen bg-white flex flex-col safe-area-top safe-area-bottom">
+          {/* Header */}
+          <header className="px-4 py-3 border-b border-ui-border">
+            <div className="max-w-lg mx-auto flex items-center gap-3">
+              <button onClick={goHome} className="p-1 text-ui-text-secondary active:text-ui-text">
+                <X className="w-5 h-5" />
+              </button>
+              <div className="flex-1 h-2.5 bg-ui-bg-secondary rounded-full overflow-hidden">
+                <div className="h-full bg-brand-green rounded-full transition-all duration-500" style={{ width: `${progress}%` }} />
+              </div>
+              <span className="text-xs font-medium text-ui-text-secondary min-w-[40px] text-right">
+                {state.currentExerciseIndex + 1}/{lesson.exercises.length}
+              </span>
+            </div>
+          </header>
+
+          {/* Content */}
+          <main className="flex-1 overflow-auto">
+            <div className="max-w-lg mx-auto px-4 py-5">
+              <h2 className="text-lg font-bold text-ui-text mb-5 leading-snug">{exercise.question}</h2>
+
+              {/* Multiple Choice */}
+              {exercise.type === 'multiple-choice' && (
+                <div className="space-y-2.5">
+                  {exercise.options.map((option) => {
+                    const isSelected = state.selectedAnswer === option.id;
+                    const isCorrectOption = option.id === exercise.correctAnswer;
+
+                    let borderClass = 'border-ui-border';
+                    let bgClass = '';
+
+                    if (state.showFeedback) {
+                      if (isCorrectOption) {
+                        borderClass = 'border-feedback-correct';
+                        bgClass = 'bg-feedback-correct-bg';
+                      } else if (isSelected && !isCorrectOption) {
+                        borderClass = 'border-feedback-incorrect';
+                        bgClass = 'bg-feedback-incorrect-bg';
+                      }
+                    } else if (isSelected) {
+                      borderClass = 'border-brand-blue';
+                      bgClass = 'bg-brand-blue/5';
+                    }
+
+                    return (
+                      <button
+                        key={option.id}
+                        onClick={() => selectAnswer(option.id)}
+                        disabled={state.showFeedback}
+                        className={`w-full p-3.5 rounded-xl border-2 text-left transition-all ${borderClass} ${bgClass} active:scale-[0.98]`}
+                      >
+                        <span className="text-sm font-medium text-ui-text">{option.text}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* True/False */}
+              {exercise.type === 'true-false' && (
+                <div className="flex gap-3">
+                  {[true, false].map((value) => {
+                    const isSelected = state.selectedAnswer === value;
+                    const isCorrectOption = value === exercise.correctAnswer;
+
+                    let borderClass = 'border-ui-border';
+                    let bgClass = '';
+
+                    if (state.showFeedback) {
+                      if (isCorrectOption) {
+                        borderClass = 'border-feedback-correct';
+                        bgClass = 'bg-feedback-correct-bg';
+                      } else if (isSelected && !isCorrectOption) {
+                        borderClass = 'border-feedback-incorrect';
+                        bgClass = 'bg-feedback-incorrect-bg';
+                      }
+                    } else if (isSelected) {
+                      borderClass = 'border-brand-blue';
+                      bgClass = 'bg-brand-blue/5';
+                    }
+
+                    return (
+                      <button
+                        key={String(value)}
+                        onClick={() => selectAnswer(value)}
+                        disabled={state.showFeedback}
+                        className={`flex-1 p-5 rounded-xl border-2 transition-all ${borderClass} ${bgClass} active:scale-[0.98]`}
+                      >
+                        <span className="text-base font-bold text-ui-text">{value ? 'True' : 'False'}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Ranking */}
+              {exercise.type === 'ranking' && (
+                <div className="space-y-2">
+                  <p className="text-xs text-ui-text-secondary mb-3">Tap arrows to reorder:</p>
+                  {state.rankingOrder.map((itemId, index) => {
+                    const item = exercise.items.find(i => i.id === itemId);
+                    const correctIndex = exercise.correctOrder.indexOf(itemId);
+
+                    let bgClass = 'bg-white';
+                    let borderClass = 'border-ui-border';
+
+                    if (state.showFeedback) {
+                      if (index === correctIndex) {
+                        bgClass = 'bg-feedback-correct-bg';
+                        borderClass = 'border-feedback-correct';
+                      } else {
+                        bgClass = 'bg-feedback-incorrect-bg';
+                        borderClass = 'border-feedback-incorrect';
+                      }
+                    }
+
+                    return (
+                      <div key={itemId} className={`flex items-center gap-2 p-3 rounded-xl border-2 ${borderClass} ${bgClass}`}>
+                        <span className="w-6 h-6 rounded-full bg-brand-purple/10 text-brand-purple text-xs font-bold flex items-center justify-center">
+                          {index + 1}
+                        </span>
+                        <span className="flex-1 text-sm text-ui-text">{item.text}</span>
+                        {!state.showFeedback && (
+                          <div className="flex flex-col gap-0.5">
+                            <button
+                              onClick={() => moveRankingItem(index, 'up')}
+                              disabled={index === 0}
+                              className={`p-1 rounded ${index === 0 ? 'text-ui-border' : 'text-ui-text-secondary active:text-ui-text'}`}
+                            >
+                              <ArrowUp className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => moveRankingItem(index, 'down')}
+                              disabled={index === state.rankingOrder.length - 1}
+                              className={`p-1 rounded ${index === state.rankingOrder.length - 1 ? 'text-ui-border' : 'text-ui-text-secondary active:text-ui-text'}`}
+                            >
+                              <ArrowDown className="w-4 h-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Hint */}
+              {exercise.hint && !state.showFeedback && (
+                <button
+                  onClick={toggleHint}
+                  className="mt-4 flex items-center gap-2 text-brand-blue text-sm font-medium"
+                >
+                  <Lightbulb className="w-4 h-4" />
+                  {state.showHint ? 'Hide hint' : 'Show hint'}
+                </button>
+              )}
+              {state.showHint && exercise.hint && (
+                <div className="mt-2 p-3 bg-brand-blue/10 rounded-xl">
+                  <p className="text-sm text-brand-blue">{exercise.hint}</p>
+                </div>
+              )}
+
+              {/* Feedback */}
+              {state.showFeedback && (
+                <div className={`mt-5 p-4 rounded-xl ${state.isCorrect ? 'bg-feedback-correct-bg' : 'bg-feedback-incorrect-bg'}`}>
+                  <p className={`font-bold mb-2 ${state.isCorrect ? 'text-feedback-correct' : 'text-feedback-incorrect'}`}>
+                    {state.isCorrect ? '🎉 Correct!' : '💡 Not quite right'}
+                  </p>
+                  <p className="text-sm text-ui-text leading-relaxed">{exercise.explanation}</p>
+                </div>
+              )}
+            </div>
+          </main>
+
+          {/* Footer */}
+          <footer className="px-4 py-3 border-t border-ui-border bg-white">
+            <div className="max-w-lg mx-auto">
+              {!state.showFeedback ? (
+                <button
+                  onClick={submitAnswer}
+                  disabled={!canSubmit}
+                  className={`w-full py-3.5 rounded-xl font-bold text-white transition-all active:scale-[0.98] ${
+                    canSubmit ? 'bg-brand-green' : 'bg-ui-border'
+                  }`}
+                >
+                  Check Answer
+                </button>
+              ) : (
+                <button
+                  onClick={nextExercise}
+                  className="w-full py-3.5 rounded-xl font-bold text-white bg-brand-green active:scale-[0.98]"
+                >
+                  Continue
+                </button>
+              )}
+            </div>
+          </footer>
+        </div>
+      );
+    }
+
+    // ============ CELEBRATION SCREEN ============
+    function CelebrationScreen({ state, goHome }) {
+      const feedback = state.lessonFeedback;
+      const [showConfetti, setShowConfetti] = useState(true);
+
+      useEffect(() => {
+        const timer = setTimeout(() => setShowConfetti(false), 4000);
+        return () => clearTimeout(timer);
+      }, []);
+
+      return (
+        <div className="min-h-screen bg-gradient-to-b from-brand-purple/10 to-brand-blue/10 flex flex-col items-center justify-center p-6 safe-area-top safe-area-bottom">
+          {showConfetti && <Confetti count={60} />}
+
+          <div className="animate-bounce-in text-center w-full max-w-sm">
+            <div className="text-6xl mb-4">🎉</div>
+            <h1 className="text-2xl font-bold text-ui-text mb-1">Lesson Complete!</h1>
+            <p className="text-ui-text-secondary mb-6">{state.currentLesson?.title}</p>
+
+            <div className="bg-white rounded-2xl p-5 shadow-lg mb-6">
+              <div className="grid grid-cols-3 gap-4 mb-5">
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-brand-green">{feedback?.correct}/{feedback?.total}</div>
+                  <div className="text-xs text-ui-text-secondary">Correct</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-brand-purple">+{feedback?.xpEarned}</div>
+                  <div className="text-xs text-ui-text-secondary">XP Earned</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-brand-orange">{feedback?.percentage}%</div>
+                  <div className="text-xs text-ui-text-secondary">Accuracy</div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-center gap-2 text-brand-orange">
+                <Flame className="w-5 h-5" />
+                <span className="font-bold text-sm">{state.currentStreak} day streak!</span>
+              </div>
+            </div>
+
+            <button
+              onClick={goHome}
+              className="w-full bg-brand-green text-white font-bold py-3.5 px-6 rounded-xl active:scale-[0.98] transition-transform"
+            >
+              Continue Learning
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // ============ RENDER ============
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
